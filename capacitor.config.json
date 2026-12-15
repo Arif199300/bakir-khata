@@ -1,0 +1,6 @@
+{
+  "appId": "com.bakirkhata.app",
+  "appName": "বাকির খাতা",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}
