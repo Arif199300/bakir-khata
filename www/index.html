@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#16834a"><meta name="description" content="অফলাইন ব্যক্তিগত বাকির খাতা">
+<link rel="manifest" href="manifest.webmanifest">
+<title>বাকির খাতা</title>
+<style>
+:root{--green:#16834a;--dark:#0c6336;--bg:#f2f7f3;--card:#fff;--text:#17251c;--muted:#68766d;--red:#c73535}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,"Noto Sans Bengali",sans-serif}
+header{background:var(--green);color:white;padding:18px 16px 22px;border-radius:0 0 22px 22px}
+header h1{margin:0;font-size:24px}header p{margin:4px 0 0;opacity:.9;font-size:13px}
+main{max-width:760px;margin:auto;padding:14px 14px 90px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:-3px}
+.stat,.panel,.customer{background:var(--card);border-radius:15px;padding:13px;box-shadow:0 2px 9px #163d2010}
+.stat small{display:block;color:var(--muted);font-size:11px}.stat b{font-size:16px;display:block;margin-top:5px;overflow-wrap:anywhere}
+.actions{display:flex;gap:8px;margin:14px 0}.btn{border:0;border-radius:11px;padding:12px 14px;background:var(--green);color:white;font-weight:700;font-size:14px;cursor:pointer}.btn.secondary{background:#e3f2e8;color:var(--dark)}.btn.danger{background:#fbe8e8;color:var(--red)}.btn.full{width:100%}
+input,textarea,select{width:100%;padding:12px;border:1px solid #d6e1d9;border-radius:10px;font:inherit;background:white;margin:5px 0 10px}label{font-size:13px;font-weight:650}
+.section-title{display:flex;align-items:center;justify-content:space-between;margin:18px 2px 10px}.section-title h2{font-size:17px;margin:0}
+.customer{display:flex;align-items:center;gap:11px;margin:8px 0;cursor:pointer}.avatar{width:42px;height:42px;border-radius:50%;background:#e2f2e8;color:var(--dark);display:grid;place-items:center;font-weight:800;overflow:hidden;flex:none}.avatar img{width:100%;height:100%;object-fit:cover}.customer .meta{flex:1;min-width:0}.customer strong{display:block}.customer small{color:var(--muted)}.due{font-weight:800;color:#b52d2d;white-space:nowrap}
+nav{position:fixed;bottom:0;left:0;right:0;background:white;border-top:1px solid #e3e9e4;display:flex;justify-content:center;gap:10px;padding:9px;z-index:4}nav button{background:white;border:0;color:#415247;padding:8px 12px;font-weight:700}
+.modal{position:fixed;inset:0;background:#0008;display:none;align-items:flex-end;justify-content:center;z-index:10}.modal.show{display:flex}.sheet{background:white;width:min(100%,600px);max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px}.sheet h2{margin:0 0 12px;font-size:19px}.row{display:flex;gap:8px}.row>*{flex:1}.muted{color:var(--muted);font-size:12px}.empty{text-align:center;color:var(--muted);padding:24px}
+#lock{position:fixed;inset:0;background:#f2f7f3;z-index:20;display:none;align-items:center;justify-content:center;padding:24px}#lock .panel{width:min(100%,360px);text-align:center}
+.toast{position:fixed;bottom:75px;left:50%;transform:translateX(-50%);background:#183c27;color:white;padding:10px 15px;border-radius:20px;display:none;z-index:30}
+@media(max-width:390px){.stats{gap:5px}.stat{padding:10px}.stat b{font-size:14px}.actions .btn{padding:10px;font-size:12px}}
+@media print{header,nav,.actions,.no-print{display:none!important}body{background:white}main{padding:0}.panel,.customer{box-shadow:none;border:1px solid #ddd}}
+</style>
+</head>
+<body>
+<header><h1>বাকির খাতা</h1><p>আপনার নিজের হিসাব • অফলাইনেও ব্যবহার করুন</p></header>
+<main>
+ <div class="stats">
+  <div class="stat"><small>মোট বাকি</small><b id="totalDue">৳০</b></div>
+  <div class="stat"><small>আজ বাকি</small><b id="todayCredit">৳০</b></div>
+  <div class="stat"><small>আজ জমা</small><b id="todayPaid">৳০</b></div>
+ </div>
+ <div class="actions no-print"><button class="btn" onclick="openCustomer()">＋ গ্রাহক যোগ</button><button class="btn secondary" onclick="backupJSON()">ব্যাকআপ</button></div>
+ <div class="panel no-print"><input id="search" placeholder="গ্রাহকের নাম বা মোবাইল খুঁজুন" oninput="render()"></div>
+ <div class="section-title"><h2>গ্রাহক তালিকা</h2><span class="muted" id="count"></span></div>
+ <div id="customers"></div>
+ <div class="panel" style="margin-top:16px">
+  <div class="section-title"><h2>সেটিংস ও নিরাপত্তা</h2></div>
+  <button class="btn secondary full" onclick="pinSettings()">ঐচ্ছিক PIN চালু / পরিবর্তন / বন্ধ</button>
+  <button class="btn secondary full" style="margin-top:8px" onclick="driveInfo()">Google Drive যুক্ত করুন (ঐচ্ছিক)</button>
+  <button class="btn secondary full" style="margin-top:8px" onclick="restoreJSON()">JSON ব্যাকআপ Restore</button>
+  <button class="btn secondary full" style="margin-top:8px" onclick="aboutInfo()">অ্যাপ পরিচিতি</button>
+  <p class="muted">কোনো অ্যাকাউন্ট বা অ্যাডমিন নেই। আপনার তথ্য এই ফোনেই থাকে। Drive সংযোগ না করলেও সব মূল সুবিধা ব্যবহার করা যাবে।</p>
+ </div>
+</main>
+<nav><button onclick="window.scrollTo({top:0,behavior:'smooth'})">হোম</button><button onclick="openCustomer()">গ্রাহক যোগ</button><button onclick="window.print()">প্রিন্ট</button></nav>
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+<div id="lock"><div class="panel"><h2>বাকির খাতা</h2><p>আপনার PIN দিন</p><input id="unlockPin" type="password" inputmode="numeric" maxlength="6" placeholder="PIN"><button class="btn full" onclick="unlock()">খুলুন</button><button class="btn secondary full" style="margin-top:8px" onclick="forgotPin()">PIN ভুলে গেছেন?</button><p class="muted" id="lockMsg"></p></div></div>
+<div class="toast" id="toast"></div>
+<script>
+// পরিকল্পনা ও উদ্যোগ: MD MEHADI HASAN ARIF | ফোন: 01711734524 | বাকির খাতা | ১৫ ডিসেম্বর ২০২৬
+// অ্যাপটি সম্পূর্ণ বিনামূল্যে; কোনো বিজ্ঞাপন, অ্যাডমিন প্যানেল বা ডেভেলপার ডেটা-অ্যাক্সেস নেই।
+const KEY='bk_single_user_v1', PINKEY='bk_pin_hash_v1', SALTKEY='bk_pin_salt_v1';
+let state={customers:[],tx:[]}, pinHash=null, activeCustomer=null;
+const $=id=>document.getElementById(id);
+const money=n=>'৳'+(Number(n)||0).toLocaleString('bn-BD',{maximumFractionDigits:2});
+const today=()=>new Date().toISOString().slice(0,10);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(s){$('toast').textContent=s;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',2200)}
+function load(){try{state=JSON.parse(localStorage.getItem(KEY))||state}catch(e){};pinHash=localStorage.getItem(PINKEY);if(pinHash){$('lock').style.display='flex'}else render()}
+function save(){localStorage.setItem(KEY,JSON.stringify(state));render()}
+function balance(id){return state.tx.filter(t=>t.cid===id).reduce((a,t)=>a+(t.type==='credit'?+t.amount:-t.amount),0)}
+function render(){
+ let q=($('search')?.value||'').toLowerCase();let list=state.customers.filter(c=>(c.name+' '+(c.phone||'')).toLowerCase().includes(q));
+ $('customers').innerHTML=list.length?list.map(c=>`<div class="customer" onclick="details('${c.id}')"><div class="avatar">${c.photo?`<img src="${c.photo}">`:esc(c.name.slice(0,1))}</div><div class="meta"><strong>${esc(c.name)}</strong><small>${esc(c.phone||'মোবাইল নেই')}</small></div><div class="due">${money(balance(c.id))}</div></div>`).join(''):'<div class="empty">এখনো কোনো গ্রাহক যোগ করা হয়নি।</div>';
+ $('count').textContent=list.length+' জন';
+ $('totalDue').textContent=money(state.customers.reduce((a,c)=>a+balance(c.id),0));
+ $('todayCredit').textContent=money(state.tx.filter(t=>t.date===today()&&t.type==='credit').reduce((a,t)=>a+ +t.amount,0));
+ $('todayPaid').textContent=money(state.tx.filter(t=>t.date===today()&&t.type==='payment').reduce((a,t)=>a+ +t.amount,0));
+}
+function show(html){$('sheet').innerHTML=html;$('modal').classList.add('show')}
+function close(){ $('modal').classList.remove('show') }
+function openCustomer(id=null){
+ let c=state.customers.find(x=>x.id===id)||{};
+ show(`<h2>${id?'গ্রাহক সম্পাদনা':'নতুন গ্রাহক'}</h2><label>গ্রাহকের নাম</label><input id="cname" value="${esc(c.name||'')}" placeholder="নাম"><label>মোবাইল নম্বর</label><input id="cphone" value="${esc(c.phone||'')}" inputmode="tel" placeholder="01XXXXXXXXX"><label>ঠিকানা</label><textarea id="caddr">${esc(c.address||'')}</textarea><label>ছবি (ঐচ্ছিক)</label><input id="cphoto" type="file" accept="image/*"><div class="row"><button class="btn secondary" onclick="close()">বাতিল</button><button class="btn" onclick="saveCustomer('${id||''}')">সংরক্ষণ</button></div>`);
+}
+function saveCustomer(id){
+ let name=$('cname').value.trim();if(!name){toast('নাম লিখুন');return}
+ let old=state.customers.find(x=>x.id===id), c=old||{id:crypto.randomUUID()};
+ c.name=name;c.phone=$('cphone').value.trim();c.address=$('caddr').value.trim();
+ let f=$('cphoto').files[0];let finish=()=>{if(!old)state.customers.push(c);save();close();toast('সংরক্ষণ হয়েছে')};
+ if(f){let r=new FileReader();r.onload=()=>{c.photo=r.result;finish()};r.readAsDataURL(f)}else finish();
+}
+function details(id){
+ activeCustomer=id;let c=state.customers.find(x=>x.id===id), tx=state.tx.filter(t=>t.cid===id).sort((a,b)=>b.date.localeCompare(a.date));
+ show(`<h2>${esc(c.name)}</h2><p class="muted">${esc(c.phone||'')} ${esc(c.address||'')}</p><h2>বর্তমান বাকি: ${money(balance(id))}</h2><div class="row"><button class="btn" onclick="transaction('credit')">বাকি দিন</button><button class="btn secondary" onclick="transaction('payment')">জমা নিন</button></div><div class="section-title"><h2>লেনদেনের ইতিহাস</h2></div>${tx.length?tx.map(t=>`<div class="customer"><div class="meta"><strong>${t.type==='credit'?'বাকি':'জমা'} — ${money(t.amount)}</strong><small>${esc(t.date)} ${esc(t.note||'')}</small></div><span>${t.type==='credit'?'+':'−'}</span></div>`).join(''):'<p class="empty">কোনো লেনদেন নেই</p>'}<div class="row no-print"><button class="btn secondary" onclick="statement('${id}')">স্টেটমেন্ট</button><button class="btn secondary" onclick="openCustomer('${id}')">সম্পাদনা</button></div><button class="btn danger full no-print" style="margin-top:8px" onclick="deleteCustomer('${id}')">গ্রাহক মুছুন</button><button class="btn secondary full no-print" style="margin-top:8px" onclick="close()">বন্ধ</button>`);
+}
+function transaction(type){
+ let c=state.customers.find(x=>x.id===activeCustomer);
+ show(`<h2>${type==='credit'?'বাকি যোগ করুন':'টাকা জমা নিন'}</h2><p>${esc(c.name)}</p><label>টাকার পরিমাণ</label><input id="amount" type="number" min="1" step="0.01" inputmode="decimal" placeholder="টাকা"><label>তারিখ</label><input id="date" type="date" value="${today()}"><label>নোট (ঐচ্ছিক)</label><textarea id="note" placeholder="বিবরণ"></textarea><button class="btn full" onclick="saveTx('${type}')">সংরক্ষণ</button><button class="btn secondary full" style="margin-top:8px" onclick="details('${activeCustomer}')">ফিরে যান</button>`);
+}
+function saveTx(type){let amount=Number($('amount').value);if(!(amount>0)){toast('সঠিক টাকার পরিমাণ দিন');return}state.tx.push({id:crypto.randomUUID(),cid:activeCustomer,type,amount,date:$('date').value||today(),note:$('note').value.trim()});save();details(activeCustomer);toast('লেনদেন সংরক্ষিত')}
+function deleteCustomer(id){if(!confirm('গ্রাহক ও তাঁর সব লেনদেন মুছবেন?'))return;state.customers=state.customers.filter(c=>c.id!==id);state.tx=state.tx.filter(t=>t.cid!==id);save();close()}
+function statement(id){let c=state.customers.find(x=>x.id===id),tx=state.tx.filter(t=>t.cid===id);let html=`<h2>${esc(c.name)} — হিসাব বিবরণী</h2><p>${esc(c.phone||'')}</p><p>বর্তমান বাকি: <b>${money(balance(id))}</b></p>`+tx.map(t=>`<p>${esc(t.date)} — ${t.type==='credit'?'বাকি':'জমা'} — ${money(t.amount)} — ${esc(t.note||'')}</p>`).join('');show(html+`<button class="btn full no-print" onclick="window.print()">প্রিন্ট / PDF</button><button class="btn secondary full no-print" onclick="details('${id}')">ফিরে যান</button>`)}
+function backupJSON(){let blob=new Blob([JSON.stringify({app:'Bakir Khata',version:1,exportedAt:new Date().toISOString(),state},null,2)],{type:'application/json'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='bakir-khata-backup.json';a.click();URL.revokeObjectURL(a.href);toast('ব্যাকআপ ফাইল তৈরি হয়েছে')}
+function restoreJSON(){show(`<h2>ব্যাকআপ Restore</h2><p class="muted">আগের JSON ব্যাকআপ ফাইল নির্বাচন করুন। বর্তমান হিসাব প্রতিস্থাপিত হবে।</p><input id="restoreFile" type="file" accept="application/json"><button class="btn full" onclick="doRestore()">Restore করুন</button><button class="btn secondary full" style="margin-top:8px" onclick="close()">বাতিল</button>`)}
+function doRestore(){let f=$('restoreFile').files[0];if(!f){toast('ফাইল নির্বাচন করুন');return}let r=new FileReader();r.onload=()=>{try{let d=JSON.parse(r.result);if(!d.state||!Array.isArray(d.state.customers)||!Array.isArray(d.state.tx))throw 0;if(!confirm('বর্তমান হিসাব প্রতিস্থাপন করবেন?'))return;state=d.state;save();close();toast('Restore সম্পন্ন')}catch(e){toast('ব্যাকআপ ফাইলটি সঠিক নয়')}};r.readAsText(f)}
+async function hashPin(pin,salt){let enc=new TextEncoder();let key=await crypto.subtle.importKey('raw',enc.encode(pin),'PBKDF2',false,['deriveBits']);let bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode(salt),iterations:150000,hash:'SHA-256'},key,256);return [...new Uint8Array(bits)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+function pinSettings(){show(`<h2>ঐচ্ছিক PIN</h2><p class="muted">PIN চালু করলে এই ফোনে অ্যাপ খুলতে PIN দিতে হবে। সতর্কতা: এই প্রাথমিক সংস্করণে PIN শুধু অ্যাপের পর্দা লক করে; হিসাবের তথ্য এখনো এনক্রিপ্ট করা নয়। Google Drive-ভিত্তিক PIN পুনরুদ্ধার চালু না হওয়া পর্যন্ত ভুলে গেলে হিসাব ফেরত পাওয়ার নিশ্চয়তা নেই।</p><label>নতুন ৪–৬ সংখ্যার PIN (বন্ধ করতে খালি রাখুন)</label><input id="newPin" type="password" inputmode="numeric" maxlength="6" placeholder="PIN"><button class="btn full" onclick="setPin()">সংরক্ষণ</button><button class="btn secondary full" style="margin-top:8px" onclick="close()">বাতিল</button>`)}
+async function setPin(){let p=$('newPin').value;if(p&&(!/^\d{4,6}$/.test(p))){toast('৪–৬ সংখ্যার PIN দিন');return}if(!p){if(!confirm('PIN বন্ধ করবেন?'))return;localStorage.removeItem(PINKEY);localStorage.removeItem(SALTKEY);pinHash=null;close();toast('PIN বন্ধ হয়েছে');return}let salt=crypto.randomUUID();localStorage.setItem(SALTKEY,salt);localStorage.setItem(PINKEY,await hashPin(p,salt));pinHash=localStorage.getItem(PINKEY);close();toast('PIN চালু হয়েছে')}
+function forgotPin(){show(`<h2>PIN পুনরুদ্ধার</h2><p>Google Drive দিয়ে একই Google অ্যাকাউন্ট যাচাই করে ব্যাকআপ ফেরত আনার সুবিধা এখনো তৈরি হয়নি। তাই এই সংস্করণে PIN রিসেট করলে আপনার হিসাব নিরাপদে ফেরত আনা সম্ভব হবে না।</p><p class="muted">আপনার গুরুত্বপূর্ণ হিসাব থাকলে অ্যাপের ভেতরে প্রবেশ থাকা অবস্থায় নিয়মিত JSON ব্যাকআপ রাখুন। Drive-ভিত্তিক নিরাপদ পুনরুদ্ধার তৈরি না হওয়া পর্যন্ত PIN চালু না রাখাই ভালো।</p><button class="btn full" onclick="close()">বুঝেছি</button>`)}
+
+async function unlock(){let p=$('unlockPin').value,s=localStorage.getItem(SALTKEY);if(await hashPin(p,s)===pinHash){$('lock').style.display='none';$('unlockPin').value='';render()}else $('lockMsg').textContent='PIN সঠিক নয়'}
+function aboutInfo(){show(`<h2>বাকির খাতা — অ্যাপ পরিচিতি</h2><p class="muted">সম্পূর্ণ বিনামূল্যের হিসাব ব্যবস্থাপনা অ্যাপ</p><hr><p><b>পরিকল্পনা ও উদ্যোগ:</b><br>MD MEHADI HASAN ARIF<br><b>ফোন:</b> <a href="tel:01711734524">01711734524</a></p><p><b>উদ্দেশ্য:</b><br>ছোট ব্যবসায়ীদের সহজে ও বিনামূল্যে দৈনন্দিন বাকি-জমার হিসাব রাখার সুযোগ করে দেওয়া।</p><p><b>বিশেষ ঘোষণা:</b><br>এই অ্যাপটি কোনো বাণিজ্যিক লাভের উদ্দেশ্যে তৈরি নয়। এটি সবার ব্যবহারের জন্য সম্পূর্ণ বিনামূল্যে।</p><p class="muted">ব্যবহারকারীর হিসাব ব্যবহারকারীর নিজের ফোনে থাকে। অ্যাপ নির্মাতা ব্যবহারকারীর ব্যক্তিগত হিসাব দেখার কোনো ব্যবস্থা রাখেননি।</p><button class="btn full" onclick="close()">বন্ধ</button>`)}
+function driveInfo(){show(`<h2>Google Drive (ঐচ্ছিক)</h2><p>এই সংস্করণে Google Drive সংযোগ, স্বয়ংক্রিয় ব্যাকআপ এবং Google অ্যাকাউন্ট দিয়ে PIN পুনরুদ্ধার এখনো সক্রিয় নয়। এগুলো চালু করতে অ্যাপের OAuth কনফিগারেশন, Android Google Sign-In, Drive API এবং এনক্রিপ্টেড ব্যাকআপ ব্যবস্থা তৈরি ও পরীক্ষা করতে হবে।</p><p class="muted">এখনো কোনো Gmail বা Drive যুক্ত নয়। আপাতত JSON ফাইল দিয়ে হাতে ব্যাকআপ ও Restore করা যাবে। Google পাসওয়ার্ড কখনো অ্যাপের মধ্যে চাওয়া হবে না।</p><button class="btn full" onclick="close()">ঠিক আছে</button>`)}
+load();
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script>
+</body></html>
